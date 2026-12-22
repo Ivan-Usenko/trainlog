@@ -1,0 +1,95 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "trainlog"
+version = "0.1.0"
+description = "Планувальник і журнал тренувань: імпорт GPX/CSV, плани тренера, REST API"
+readme = "README.md"
+requires-python = ">=3.12"
+authors = [{ name = "Усенко Марія" }]
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "sqlalchemy>=2.0.36",
+    "alembic>=1.14",
+    "psycopg[binary]>=3.2",
+    "pydantic>=2.9",
+    "pydantic-settings>=2.6",
+    "gpxpy>=1.6",
+    "pyjwt>=2.9",
+    "argon2-cffi>=23.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3",
+    "pytest-cov>=6.0",
+    "httpx>=0.28",
+    "mypy>=1.13",
+    "ruff>=0.8",
+    "pre-commit>=4.0",
+    "import-linter>=2.1",
+]
+
+[project.scripts]
+trainlog = "trainlog.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/trainlog"]
+
+# ───────────────────────────────────────────────────────────── ruff
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF", "S", "N"]
+# Текст українською: кириличні «і», «а», «о» ruff приймає за підробку латиниці.
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.per-file-ignores]
+# У тестах assert — основний інструмент, а паролі — навмисно вигадані.
+"tests/**" = ["S101", "S105", "S106"]
+
+# ───────────────────────────────────────────────────────────── mypy
+
+[tool.mypy]
+strict = true
+plugins = ["pydantic.mypy"]
+mypy_path = "src"
+files = ["src", "tests"]
+
+[[tool.mypy.overrides]]
+module = ["gpxpy", "gpxpy.*"]
+ignore_missing_imports = true
+
+# ─────────────────────────────────────────────────── pytest і покриття
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+
+[tool.coverage.run]
+source = ["trainlog"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 70
+show_missing = true
+skip_covered = true
+
+# ─────────────────────────────────────── межі шарів (import-linter)
+
+[tool.importlinter]
+root_package = "trainlog"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Домен не залежить від бібліотек доступу до даних і HTTP"
+type = "forbidden"
+source_modules = ["trainlog.domain"]
+forbidden_modules = ["sqlalchemy", "fastapi", "pydantic", "pydantic_settings", "httpx"]
