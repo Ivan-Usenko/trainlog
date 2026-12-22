@@ -1,0 +1,35 @@
+# Встановити один раз: pre-commit install
+# mypy і import-linter запускаються з вашого .venv (language: system), а не в
+# окремому середовищі pre-commit: тоді хук бачить ті самі бібліотеки, що й
+# проєкт, і не потрібно дублювати залежності в additional_dependencies.
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.8.4
+    hooks:
+      - id: ruff
+        args: [--fix]
+      - id: ruff-format
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+      - id: check-yaml
+      - id: check-added-large-files
+      - id: detect-private-key
+
+  - repo: local
+    hooks:
+      - id: mypy
+        name: mypy
+        entry: mypy
+        language: system
+        types: [python]
+        pass_filenames: false
+      - id: import-linter
+        name: import-linter
+        entry: lint-imports
+        language: system
+        types: [python]
+        pass_filenames: false
