@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+
+# Інструменти
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.import_linter_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Секрети й локальні дані
+.env
+data/
+*.db
+*.sqlite3
+backups/
+
+# Редактори
+.vscode/
+.idea/
