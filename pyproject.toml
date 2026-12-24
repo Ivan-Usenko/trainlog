@@ -10,12 +10,13 @@ readme = "README.md"
 requires-python = ">=3.12"
 authors = [{ name = "Усенко Марія" }]
 dependencies = [
-    "fastapi>=0.115",
+    "fastapi>=0.121",
+    "python-multipart>=0.0.18",
     "uvicorn[standard]>=0.32",
-    "sqlalchemy>=2.0.36",
+    "sqlalchemy>=2.1",
     "alembic>=1.14",
     "psycopg[binary]>=3.2",
-    "pydantic>=2.9",
+    "pydantic[email]>=2.9",
     "pydantic-settings>=2.6",
     "gpxpy>=1.6",
     "pyjwt>=2.9",
@@ -72,6 +73,10 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
+filterwarnings = [
+    # TestClient із Starlette радить перейти на httpx2; на поведінку тестів не впливає.
+    "ignore:Using `httpx` with `starlette.testclient`",
+]
 
 [tool.coverage.run]
 source = ["trainlog"]
@@ -92,7 +97,7 @@ include_external_packages = true
 name = "Шари: точка входу → адаптери → сервіси → домен"
 type = "layers"
 layers = [
-    "trainlog.cli",
+    "trainlog.api | trainlog.cli",
     "trainlog.sources | trainlog.storage",
     "trainlog.services",
     "trainlog.domain",

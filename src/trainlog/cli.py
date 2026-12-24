@@ -6,9 +6,11 @@
     trainlog import [DIR]         імпорт тренувань із каталогу GPX/CSV
     trainlog report               підсумок по спортсменах
     trainlog bootstrap [--reset]  усе разом: база з нуля однією командою
+    trainlog create-user          обліковий запис (зокрема тренера)
 """
 
 import argparse
+import getpass
 import logging
 import os
 import sys
@@ -17,9 +19,11 @@ from importlib.metadata import version
 from pathlib import Path
 
 from trainlog.config import Settings
+from trainlog.domain.models import Role
 from trainlog.errors import TrainlogError
+from trainlog.services.auth import AuthService
 from trainlog.services.importer import ImportStats, WorkoutImporter
-from trainlog.services.security import hash_password
+from trainlog.services.security import hash_password, verify_password
 from trainlog.services.seeding import SeedResult, athlete_emails, seed_users_and_plans
 from trainlog.sources.files import discover, parse_files
 from trainlog.sources.synthetic import write_exports
@@ -83,6 +87,25 @@ def cmd_bootstrap(settings: Settings, args: argparse.Namespace) -> None:
     started = time.perf_counter()
     stats = import_dir(settings, args.dir, args.workers)
     print_stats(stats, time.perf_counter() - started)
+
+
+def cmd_create_user(settings: Settings, args: argparse.Namespace) -> None:
+    """Тренера через API зареєструвати не можна, тож його створює адміністратор тут.
+
+    Пароль вводиться без відлуння або подається в stdin (--password-stdin),
+    щоб не потрапити в історію командного рядка.
+    """
+    if args.password_stdin:
+        password = sys.stdin.readline().rstrip("\n")
+    else:
+        password = getpass.getpass("Пароль: ")
+    if len(password) < 10:
+        raise SystemExit("пароль має містити щонайменше 10 символів")
+    factory = make_session_factory(make_engine(settings.database_url))
+    with session_scope(factory) as session:
+        auth = AuthService(SqlUserRepository(session), hash_password, verify_password)
+        user = auth.create_user(args.email, args.name, password, Role(args.role))
+    print(f"Створено {user.role}: {user.email} (id {user.id})")
 
 
 # ─────────────────────────────────────────────────── складання сценаріїв
@@ -165,6 +188,13 @@ def build_parser() -> argparse.ArgumentParser:
     import_cmd.set_defaults(handler=cmd_import)
 
     commands.add_parser("report", help="підсумок по спортсменах").set_defaults(handler=cmd_report)
+
+    user_cmd = commands.add_parser("create-user", help="створити обліковий запис")
+    user_cmd.add_argument("--email", required=True)
+    user_cmd.add_argument("--name", required=True, help="імʼя для відображення")
+    user_cmd.add_argument("--role", choices=[r.value for r in Role], default=Role.COACH.value)
+    user_cmd.add_argument("--password-stdin", action="store_true", help="прочитати пароль зі stdin")
+    user_cmd.set_defaults(handler=cmd_create_user)
 
     boot = commands.add_parser("bootstrap", help="база з нуля: міграції, seed, імпорт")
     boot.add_argument("--reset", action="store_true", help="спершу видалити всі таблиці")
