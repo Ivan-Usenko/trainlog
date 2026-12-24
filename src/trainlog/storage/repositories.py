@@ -19,9 +19,11 @@ from sqlalchemy import (
     update,
 )
 from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from trainlog.domain.models import PlannedStatus, PlannedWorkout, Role, TrainingPlan, User, Workout
+from trainlog.errors import ConflictError
 from trainlog.services.importer import ImportStats
 from trainlog.services.views import (
     Page,
@@ -377,6 +379,40 @@ class SqlPlanRepository:
 
     def delete_planned(self, planned_id: int) -> None:
         self._session.execute(delete(PlannedWorkoutRow).where(PlannedWorkoutRow.id == planned_id))
+
+    def try_complete(self, planned_id: int, workout_id: int) -> bool:
+        """Перехід planned → completed одним умовним UPDATE.
+
+        Якщо паралельна транзакція вже змінює цей рядок, PostgreSQL чекає на
+        її завершення, а потім заново перевіряє умову WHERE: після чужого
+        commit статус уже не planned, і цей UPDATE не змінить жодного рядка.
+        """
+        statement = (
+            update(PlannedWorkoutRow)
+            .where(
+                PlannedWorkoutRow.id == planned_id,
+                PlannedWorkoutRow.status == PlannedStatus.PLANNED,
+            )
+            .values(status=PlannedStatus.COMPLETED, workout_id=workout_id, completed_at=func.now())
+        )
+        try:
+            result = self._session.execute(statement)
+        except IntegrityError as exc:
+            # Унікальний індекс на workout_id: те саме тренування щойно
+            # зарахували до іншого пункту плану паралельним запитом.
+            raise ConflictError("workout is already counted in another planned workout") from exc
+        return bool(result.rowcount == 1)  # type: ignore[attr-defined]
+
+    def try_skip(self, planned_id: int) -> bool:
+        result = self._session.execute(
+            update(PlannedWorkoutRow)
+            .where(
+                PlannedWorkoutRow.id == planned_id,
+                PlannedWorkoutRow.status == PlannedStatus.PLANNED,
+            )
+            .values(status=PlannedStatus.SKIPPED)
+        )
+        return bool(result.rowcount == 1)  # type: ignore[attr-defined]
 
 
 # ────────────────────────────────────────────────────── журнал імпорту

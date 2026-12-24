@@ -166,8 +166,8 @@ class PlannedWorkout:
             raise ConflictError("completed workout cannot be skipped")
         return replace(self, status=PlannedStatus.SKIPPED)
 
-    def target_met(self, workout: Workout) -> bool:
-        """Чи досягнуто всіх заданих цілей цим тренуванням."""
-        distance_ok = self.target_distance_m is None or workout.distance_m >= self.target_distance_m
-        duration_ok = self.target_duration_s is None or workout.duration_s >= self.target_duration_s
+    def target_met(self, distance_m: float, duration_s: int) -> bool:
+        """Чи досягнуто всіх заданих цілей тренуванням із такою дистанцією й тривалістю."""
+        distance_ok = self.target_distance_m is None or distance_m >= self.target_distance_m
+        duration_ok = self.target_duration_s is None or duration_s >= self.target_duration_s
         return distance_ok and duration_ok

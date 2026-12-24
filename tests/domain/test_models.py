@@ -211,4 +211,4 @@ def test_completed_cannot_be_skipped() -> None:
 )
 def test_target_met(targets: dict[str, object], distance: float, duration: int, met: bool) -> None:
     plan_item = planned(**targets)
-    assert plan_item.target_met(workout(distance_m=distance, duration_s=duration)) is met
+    assert plan_item.target_met(distance, duration) is met

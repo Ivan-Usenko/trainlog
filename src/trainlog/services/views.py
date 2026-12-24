@@ -56,6 +56,19 @@ class PlannedWorkoutView:
 
 
 @dataclass(frozen=True, slots=True)
+class Completion:
+    """Результат ключової операції.
+
+    changed=False — повтор того самого запиту: стан уже був таким, нічого
+    не змінилося (ідемпотентність).
+    """
+
+    planned: PlannedWorkoutView
+    target_met: bool
+    changed: bool
+
+
+@dataclass(frozen=True, slots=True)
 class WorkoutView:
     id: int
     athlete_id: int
