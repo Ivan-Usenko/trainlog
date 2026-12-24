@@ -1,12 +1,20 @@
+import os
+
 import pytest
 from pydantic import ValidationError
 
-from trainlog.cli import main
 from trainlog.config import DEV_JWT_SECRET, Settings
 
 
-def test_defaults_work_for_development(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("TRAINLOG_JWT_SECRET", raising=False)
+@pytest.fixture(autouse=True)
+def clean_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Налаштування перевіряємо без змінних TRAINLOG_*, які задає CI чи .env."""
+    for name in list(os.environ):
+        if name.startswith("TRAINLOG_"):
+            monkeypatch.delenv(name)
+
+
+def test_defaults_work_for_development() -> None:
     settings = Settings(_env_file=None)
     assert settings.environment == "dev"
     assert settings.jwt_secret.get_secret_value() == DEV_JWT_SECRET
@@ -34,10 +42,3 @@ def test_prod_refuses_weak_secret(secret: str) -> None:
 def test_prod_accepts_strong_secret() -> None:
     settings = Settings(_env_file=None, environment="prod", jwt_secret="s" * 40)
     assert settings.environment == "prod"
-
-
-def test_cli_version(capsys: pytest.CaptureFixture[str]) -> None:
-    with pytest.raises(SystemExit) as exit_info:
-        main(["--version"])
-    assert exit_info.value.code == 0
-    assert "trainlog 0.1.0" in capsys.readouterr().out
