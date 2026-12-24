@@ -65,7 +65,7 @@ class Workout:
     started_at: datetime
     duration_s: int
     distance_m: float
-    source_hash: str  # sha256 вмісту файлу: той самий файл двічі не імпортується
+    source_hash: str  # sha256 файлу GPX або рядка CSV: той самий запис двічі не імпортується
 
     def __post_init__(self) -> None:
         if self.started_at.tzinfo is None:
