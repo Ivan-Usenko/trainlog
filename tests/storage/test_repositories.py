@@ -111,6 +111,14 @@ def test_same_start_for_other_athlete_is_new(session: Session) -> None:
     assert repo.add_many([workout(first, 1), workout(second, 1, source_hash="e" * 64)]) == 2
 
 
+def test_same_record_for_two_athletes_is_kept_for_both(session: Session) -> None:
+    """Спільне тренування з однаковим відбитком належить кожному учаснику."""
+    first, second = add_user(session, "a@x.dev"), add_user(session, "b@x.dev")
+    repo = SqlWorkoutRepository(session)
+    assert repo.add_many([workout(first, 1), workout(second, 1)]) == 2
+    assert repo.add_many([workout(first, 1), workout(second, 1)]) == 0
+
+
 def test_workout_keeps_timezone_and_enum(session: Session) -> None:
     athlete = add_user(session, "a@x.dev")
     SqlWorkoutRepository(session).add_many([workout(athlete, 0, activity=ActivityType.SWIM)])
