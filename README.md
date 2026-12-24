@@ -47,6 +47,41 @@ trainlog bootstrap --reset    # міграції + seed-дані + імпорт
 
 Каталог імпорту: `data/imports/<email спортсмена>/*.gpx|*.csv`.
 
+## REST API
+
+```bash
+uvicorn trainlog.api.app:app --reload
+```
+
+Документація OpenAPI — http://127.0.0.1:8000/docs. Увійти: кнопка
+**Authorize**, email у полі *username*, пароль демо-облікових записів —
+`trainlog-demo`. Перевірка стану для платформи розгортання — `GET /healthz`.
+
+| Ресурс | Методи | Хто |
+|---|---|---|
+| `/api/v1/auth/register` | POST | будь-хто (створює спортсмена) |
+| `/api/v1/auth/token` | POST | вхід, повертає JWT |
+| `/api/v1/users/me` | GET | будь-який користувач |
+| `/api/v1/plans` | GET, POST | тренер — свої, спортсмен — де учасник |
+| `/api/v1/plans/{id}` | GET, PATCH, DELETE | змінює лише автор-тренер |
+| `/api/v1/plans/{id}/members/{athlete_id}` | PUT, DELETE | автор-тренер |
+| `/api/v1/plans/{id}/workouts` | GET, POST | заплановані тренування плану |
+| `/api/v1/planned-workouts/{id}` | GET, PATCH, DELETE | виконане змінити не можна (409) |
+| `/api/v1/workouts` | GET | власні тренування: фільтри, сортування, пагінація |
+| `/api/v1/workouts/{id}` | GET, DELETE | зараховане до плану видалити не можна (409) |
+| `/api/v1/workouts/import` | POST | спортсмен завантажує GPX/CSV |
+
+Чужий ресурс для всіх виглядає як неіснуючий — **404**; дія, на яку не
+вистачає ролі, над видимим ресурсом — **403**. Помилки повертаються у
+форматі `application/problem+json` (RFC 9457) зі стабільним полем `type`
+(`…/problems/not-found`, `…/conflict`, `…/validation-error` тощо).
+
+Тренера через API зареєструвати не можна — його створює адміністратор:
+
+```bash
+trainlog create-user --email head@example.com --name "Імʼя Прізвище" --role coach
+```
+
 ## Перевірки (те саме запускає CI)
 
 ```bash
@@ -60,8 +95,9 @@ pytest --cov
 
 ```
 src/trainlog/
+├── api/         # FastAPI: маршрути, схеми, залежності, помилки problem+json
 ├── domain/      # моделі й правила предметної області (лише стандартна бібліотека)
-├── services/    # сценарії (імпорт, seed), протоколи портів, хешування паролів
+├── services/    # сценарії й права доступу: плани, тренування, вхід, імпорт, seed
 ├── sources/     # адаптери джерел: розбір GPX і CSV, каталог експортів
 ├── storage/     # таблиці SQLAlchemy, репозиторії, міграції Alembic
 ├── errors.py    # ієрархія винятків застосунку
@@ -75,6 +111,7 @@ docs/adr/        # архітектурні рішення
 
 - [ADR-001. PostgreSQL як основна СУБД](docs/adr/0001-postgresql.md)
 - [ADR-002. Паралельний розбір файлів у процесах](docs/adr/0002-parallel-parsing-in-processes.md)
+- [ADR-003. Автентифікація JWT і модель доступу «чуже — це 404»](docs/adr/0003-jwt-auth-and-access-model.md)
 
-Межі шарів перевіряє `lint-imports`: точка входу → адаптери (sources, storage)
+Межі шарів перевіряє `lint-imports`: точки входу (api, cli) → адаптери (sources, storage)
 → сервіси → домен; сервіси й домен не імпортують бібліотек бази, HTTP і форматів.
