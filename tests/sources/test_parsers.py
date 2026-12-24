@@ -176,3 +176,85 @@ def test_csv_offsets_are_preserved() -> None:
         b"activity,started_at,duration,distance_km\nswim,2026-12-01T07:00:00+05:30,30:00,1\n"
     )
     assert records[0].started_at.tzinfo == timezone(timedelta(hours=5, minutes=30))
+
+
+# ─────────────────────────────────────────── власний розбір GPX проти gpxpy
+
+
+def test_stream_parser_matches_gpxpy(tmp_path: Path) -> None:
+    """Власний потоковий розбір дає ті самі числа, що й бібліотека gpxpy."""
+    import gpxpy
+
+    from trainlog.sources.synthetic import write_exports
+
+    write_exports(tmp_path, ["a@x.dev", "b@x.dev"], per_athlete=15)
+    compared = 0
+    for path in sorted(tmp_path.rglob("*.gpx")):
+        content = path.read_bytes()
+        try:
+            reference = gpxpy.parse(content.decode())
+        except Exception:
+            with pytest.raises(ParseError):
+                parse_gpx(content)
+            continue
+        times = [p.time for t in reference.tracks for s in t.segments for p in s.points if p.time]
+        if len(times) < 2:
+            continue
+        ours = parse_gpx(content)
+        assert ours.distance_m == round(float(reference.length_2d()), 1)
+        assert ours.started_at == times[0].astimezone(UTC)
+        assert ours.duration_s == round((times[-1] - times[0]).total_seconds())
+        assert ours.activity == reference.tracks[0].type
+        compared += 1
+    assert compared >= 20
+
+
+def test_segments_are_not_joined() -> None:
+    """Розрив між сегментами треку (пауза запису) не додає дистанції."""
+    track = (
+        b'<gpx xmlns="http://www.topografix.com/GPX/1/1"><trk><type>run</type>'
+        b'<trkseg><trkpt lat="46.0" lon="30.0"><time>2026-12-01T07:00:00Z</time></trkpt>'
+        b'<trkpt lat="46.009" lon="30.0"><time>2026-12-01T07:05:00Z</time></trkpt></trkseg>'
+        b'<trkseg><trkpt lat="47.0" lon="31.0"><time>2026-12-01T08:00:00Z</time></trkpt>'
+        b'<trkpt lat="47.009" lon="31.0"><time>2026-12-01T08:05:00Z</time></trkpt></trkseg>'
+        b"</trk></gpx>"
+    )
+    record = parse_gpx(track)
+    assert record.distance_m == pytest.approx(2000, rel=0.01)
+    assert record.duration_s == 3900
+
+
+def test_type_outside_track_is_ignored() -> None:
+    track = (
+        b"<gpx><wpt lat='1' lon='1'><type>yoga</type></wpt><trk><type>cycling</type><trkseg>"
+        b'<trkpt lat="46.0" lon="30.0"><time>2026-12-01T07:00:00Z</time></trkpt>'
+        b'<trkpt lat="46.001" lon="30.0"><time>2026-12-01T07:01:00Z</time></trkpt>'
+        b"</trkseg></trk></gpx>"
+    )
+    assert parse_gpx(track).activity == "cycling"
+
+
+@pytest.mark.parametrize(
+    "attack",
+    [
+        # «Billion laughs»: сутності, що розгортаються в гігабайти.
+        b'<?xml version="1.0"?><!DOCTYPE g [<!ENTITY a "aaaa"><!ENTITY b "&a;&a;&a;&a;">]>'
+        b"<gpx>&b;</gpx>",
+        # XXE: спроба прочитати файл сервера через зовнішню сутність.
+        b'<?xml version="1.0"?><!DOCTYPE gpx [<!ENTITY x SYSTEM "file:///etc/passwd">]>'
+        b"<gpx><trk><type>&x;</type></trk></gpx>",
+        # DTD навіть без сутностей не потрібне треку.
+        b'<?xml version="1.0"?><!DOCTYPE gpx SYSTEM "http://evil.example/gpx.dtd"><gpx/>',
+    ],
+)
+def test_xml_attacks_are_rejected(attack: bytes) -> None:
+    with pytest.raises(ParseError, match="not allowed"):
+        parse_gpx(attack)
+
+
+def test_point_without_coordinates() -> None:
+    with pytest.raises(ParseError, match="invalid GPX"):
+        parse_gpx(
+            b"<gpx><trk><trkseg><trkpt lat='1'><time>2026-12-01T07:00:00Z</time></trkpt>"
+            b"</trkseg></trk></gpx>"
+        )
