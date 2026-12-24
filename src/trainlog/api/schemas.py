@@ -100,6 +100,16 @@ class PlannedOut(Out):
     completed_at: datetime | None
 
 
+class CompletionIn(Strict):
+    workout_id: Annotated[int, Field(gt=0)]
+
+
+class CompletionOut(BaseModel):
+    planned_workout: PlannedOut
+    target_met: bool = Field(description="чи досягнуто цілей пункту плану")
+    changed: bool = Field(description="false — повторний запит, стан уже був таким")
+
+
 # ───────────────────────────────────────────────────────────── тренування
 
 

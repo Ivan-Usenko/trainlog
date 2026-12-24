@@ -5,9 +5,11 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, Response, status
 
-from trainlog.api.deps import CurrentViewer, Plans
+from trainlog.api.deps import Completions, CurrentViewer, Plans
 from trainlog.api.routes import FORBIDDEN, NOT_FOUND, responses
 from trainlog.api.schemas import (
+    CompletionIn,
+    CompletionOut,
     PlanIn,
     PlannedIn,
     PlannedOut,
@@ -184,3 +186,45 @@ def update_planned(
 def delete_planned(planned_id: int, viewer: CurrentViewer, plans: Plans) -> Response:
     plans.delete_planned(viewer, planned_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# ─────────────────────────────────────────────────────── ключова операція
+
+
+@router.post(
+    "/planned-workouts/{planned_id}/completion",
+    response_model=CompletionOut,
+    responses=responses(
+        NOT_FOUND,
+        FORBIDDEN,
+        (409, "пункт уже виконано іншим тренуванням, пропущено, або тренування вже зараховане"),
+        (422, "вид тренування не збігається з планом або дата поза періодом плану"),
+    ),
+)
+def complete_planned(
+    planned_id: int, body: CompletionIn, viewer: CurrentViewer, completions: Completions
+) -> CompletionOut:
+    """Зарахувати власне імпортоване тренування до запланованого.
+
+    Ідемпотентно: повтор із тим самим тренуванням повертає той самий результат
+    з `changed: false`. З двох одночасних запитів з різними тренуваннями
+    виконається один, другий отримає 409.
+    """
+    result = completions.complete(viewer, planned_id, body.workout_id)
+    return CompletionOut(
+        planned_workout=PlannedOut.model_validate(result.planned),
+        target_met=result.target_met,
+        changed=result.changed,
+    )
+
+
+@router.post(
+    "/planned-workouts/{planned_id}/skip",
+    response_model=PlannedOut,
+    responses=responses(NOT_FOUND, FORBIDDEN, (409, "пункт уже виконано")),
+)
+def skip_planned(
+    planned_id: int, viewer: CurrentViewer, completions: Completions
+) -> PlannedWorkoutView:
+    """Позначити заплановане тренування пропущеним (ідемпотентно)."""
+    return completions.skip(viewer, planned_id)

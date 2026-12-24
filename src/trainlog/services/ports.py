@@ -125,6 +125,24 @@ class PlanRepository(Protocol):
 
     def delete_planned(self, planned_id: int) -> None: ...
 
+    def try_complete(self, planned_id: int, workout_id: int) -> bool:
+        """Умовний перехід planned → completed одним UPDATE … WHERE status = 'planned'.
+
+        False — рядок уже не в стані planned (його змінив паралельний запит).
+        Тренування, вже зараховане до іншого пункту плану, — ConflictError.
+        """
+        ...
+
+    def try_skip(self, planned_id: int) -> bool: ...
+
+
+class WorkoutLookup(Protocol):
+    """Те, що потрібно від тренувань ключовій операції, — і нічого більше."""
+
+    def get_own(self, athlete_id: int, workout_id: int) -> WorkoutView | None: ...
+
+    def is_counted_in_plan(self, workout_id: int) -> bool: ...
+
 
 class WorkoutRepository(Protocol):
     def add_many(self, workouts: Iterable[Workout]) -> int: ...
