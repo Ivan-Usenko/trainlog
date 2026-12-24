@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from trainlog.config import Settings
 from trainlog.errors import StorageError
 from trainlog.services.auth import AuthService, TokenService, viewer_for
+from trainlog.services.completion import CompletionService
 from trainlog.services.plans import PlanService
 from trainlog.services.security import hash_password, verify_password
 from trainlog.services.views import Viewer
@@ -92,6 +93,10 @@ def get_plan_service(session: SessionDep) -> PlanService:
     return PlanService(SqlPlanRepository(session), SqlUserRepository(session))
 
 
+def get_completion_service(session: SessionDep) -> CompletionService:
+    return CompletionService(SqlPlanRepository(session), SqlWorkoutRepository(session))
+
+
 def get_workout_service(session: SessionDep) -> WorkoutService:
     return WorkoutService(SqlWorkoutRepository(session), parse_content)
 
@@ -101,3 +106,4 @@ Auth = Annotated[AuthService, Depends(get_auth_service)]
 Tokens = Annotated[TokenService, Depends(get_token_service)]
 Plans = Annotated[PlanService, Depends(get_plan_service)]
 Workouts = Annotated[WorkoutService, Depends(get_workout_service)]
+Completions = Annotated[CompletionService, Depends(get_completion_service)]
