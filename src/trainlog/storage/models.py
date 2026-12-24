@@ -112,6 +112,9 @@ class WorkoutRow(Base):
         # Те саме тренування, прийшле з GPX і з CSV, має інший відбиток,
         # але той самий час початку: дублікат ловить друге обмеження.
         UniqueConstraint("athlete_id", "started_at"),
+        # Відбиток унікальний для спортсмена, а не для всієї таблиці: однаковий
+        # запис (спільний заплив, переданий файл) може бути в кількох людей.
+        UniqueConstraint("athlete_id", "source_hash"),
         CheckConstraint("duration_s > 0", name="duration_positive"),
         CheckConstraint("distance_m >= 0", name="distance_not_negative"),
     )
@@ -122,7 +125,7 @@ class WorkoutRow(Base):
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     duration_s: Mapped[int] = mapped_column(Integer)
     distance_m: Mapped[float] = mapped_column(Float)
-    source_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    source_hash: Mapped[str] = mapped_column(String(64))
     import_run_id: Mapped[int | None] = mapped_column(
         ForeignKey("import_runs.id", ondelete="SET NULL")
     )
