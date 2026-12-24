@@ -67,6 +67,8 @@ uvicorn trainlog.api.app:app --reload
 | `/api/v1/plans/{id}/members/{athlete_id}` | PUT, DELETE | автор-тренер |
 | `/api/v1/plans/{id}/workouts` | GET, POST | заплановані тренування плану |
 | `/api/v1/planned-workouts/{id}` | GET, PATCH, DELETE | виконане змінити не можна (409) |
+| `/api/v1/planned-workouts/{id}/completion` | POST | **ключова операція**: спортсмен зараховує своє тренування |
+| `/api/v1/planned-workouts/{id}/skip` | POST | спортсмен позначає пропуск |
 | `/api/v1/workouts` | GET | власні тренування: фільтри, сортування, пагінація |
 | `/api/v1/workouts/{id}` | GET, DELETE | зараховане до плану видалити не можна (409) |
 | `/api/v1/workouts/import` | POST | спортсмен завантажує GPX/CSV |
@@ -75,6 +77,27 @@ uvicorn trainlog.api.app:app --reload
 вистачає ролі, над видимим ресурсом — **403**. Помилки повертаються у
 форматі `application/problem+json` (RFC 9457) зі стабільним полем `type`
 (`…/problems/not-found`, `…/conflict`, `…/validation-error` тощо).
+
+### Ключова операція
+
+`POST /api/v1/planned-workouts/{id}/completion` з тілом `{"workout_id": 17}`
+зараховує власне імпортоване тренування спортсмена до пункту плану.
+Повтор того самого запиту повертає той самий результат з `"changed": false`
+(ідемпотентність); інше тренування до вже виконаного пункту, пропущений пункт
+або тренування, вже зараховане до іншого пункту, — 409; невідповідний вид чи
+дата поза періодом плану — 422. З двох одночасних запитів виконується рівно
+один: перехід робить умовний `UPDATE … WHERE status = 'planned'`, а унікальний
+індекс на `workout_id` не дає зарахувати одне тренування двічі
+(див. [ADR-004](docs/adr/0004-idempotent-completion-with-conditional-update.md)).
+
+### Журнали
+
+Кожен рядок журналу — JSON з полями `ts`, `level`, `logger`, `message` і
+`request_id`. Ідентифікатор запиту повертається в заголовку `X-Request-ID`
+і в тілі помилки (`request_id`), тож за відповіддю клієнта можна знайти всі
+записи цього запиту. Безпечний `X-Request-ID` від проксі зберігається.
+Паролі й токени в журнал не потрапляють. Для розробки зручніший текстовий
+формат: `TRAINLOG_LOG_FORMAT=text`.
 
 Тренера через API зареєструвати не можна — його створює адміністратор:
 
@@ -112,6 +135,9 @@ docs/adr/        # архітектурні рішення
 - [ADR-001. PostgreSQL як основна СУБД](docs/adr/0001-postgresql.md)
 - [ADR-002. Паралельний розбір файлів у процесах](docs/adr/0002-parallel-parsing-in-processes.md)
 - [ADR-003. Автентифікація JWT і модель доступу «чуже — це 404»](docs/adr/0003-jwt-auth-and-access-model.md)
+- [ADR-004. Ідемпотентність і паралельність ключової операції](docs/adr/0004-idempotent-completion-with-conditional-update.md)
+
+Вимірювання індексів (`EXPLAIN ANALYZE` до і після) — у [docs/performance.md](docs/performance.md).
 
 Межі шарів перевіряє `lint-imports`: точки входу (api, cli) → адаптери (sources, storage)
 → сервіси → домен; сервіси й домен не імпортують бібліотек бази, HTTP і форматів.
