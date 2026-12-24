@@ -9,10 +9,11 @@ from importlib.metadata import version
 from fastapi import FastAPI
 from sqlalchemy import text
 
-from trainlog.api import problems
-from trainlog.api.deps import SessionDep
+from trainlog.api import middleware, problems
+from trainlog.api.deps import SessionDep, get_settings
 from trainlog.api.routes import auth, plans, workouts
 from trainlog.api.schemas import Health
+from trainlog.logging_setup import configure_logging
 
 DESCRIPTION = """
 Планувальник і журнал тренувань.
@@ -26,12 +27,15 @@ DESCRIPTION = """
 
 
 def create_app() -> FastAPI:
+    settings = get_settings()
+    configure_logging(settings.log_level, settings.log_format)
     app = FastAPI(
         title="trainlog API",
         version=version("trainlog"),
         description=DESCRIPTION,
     )
     problems.install(app)
+    middleware.install(app)
     app.include_router(auth.router)
     app.include_router(plans.router)
     app.include_router(workouts.router)

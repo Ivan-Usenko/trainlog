@@ -24,6 +24,7 @@ from trainlog.errors import (
     StorageError,
     TrainlogError,
 )
+from trainlog.logging_setup import request_id_var
 
 logger = logging.getLogger(__name__)
 
@@ -67,6 +68,9 @@ def problem(
         "instance": request.url.path,
         **extra,
     }
+    request_id = request_id_var.get()
+    if request_id:
+        body["request_id"] = request_id  # за ним підтримка знайде запис у журналі
     return JSONResponse(body, status_code=status, media_type=MEDIA_TYPE, headers=headers)
 
 
@@ -102,6 +106,11 @@ def _http_error(request: Request, exc: Exception) -> JSONResponse:
 
 
 def _unexpected(request: Request, exc: Exception) -> JSONResponse:
+    return unexpected_error(request)
+
+
+def unexpected_error(request: Request) -> JSONResponse:
+    """500 без подробиць для клієнта; трасування — лише в журнал."""
     logger.exception("неочікувана помилка під час %s %s", request.method, request.url.path)
     return problem(
         request,

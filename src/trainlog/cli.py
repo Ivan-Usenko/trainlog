@@ -21,6 +21,7 @@ from pathlib import Path
 from trainlog.config import Settings
 from trainlog.domain.models import Role
 from trainlog.errors import TrainlogError
+from trainlog.logging_setup import configure_logging
 from trainlog.services.auth import AuthService
 from trainlog.services.importer import ImportStats, WorkoutImporter
 from trainlog.services.security import hash_password, verify_password
@@ -208,7 +209,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> None:
     args = build_parser().parse_args(argv)
     settings = Settings()
-    logging.basicConfig(level=settings.log_level, format="%(levelname)s %(name)s: %(message)s")
+    configure_logging(settings.log_level, settings.log_format)
     if getattr(args, "dir", None) is None and args.command in {"seed", "import", "bootstrap"}:
         args.dir = settings.imports_dir
     try:
