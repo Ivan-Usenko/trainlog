@@ -28,6 +28,7 @@ jobs:
     env:
       TRAINLOG_ENVIRONMENT: test
       TRAINLOG_DATABASE_URL: postgresql+psycopg://trainlog:trainlog@localhost:5432/trainlog_test
+      TRAINLOG_TEST_DATABASE_URL: postgresql+psycopg://trainlog:trainlog@localhost:5432/trainlog_test
 
     steps:
       - uses: actions/checkout@v4
