@@ -15,6 +15,7 @@ from sqlalchemy import (
     Enum,
     Float,
     ForeignKey,
+    Index,
     Integer,
     MetaData,
     String,
@@ -75,6 +76,9 @@ plan_members = Table(
     Base.metadata,
     Column("plan_id", ForeignKey("training_plans.id", ondelete="CASCADE"), primary_key=True),
     Column("athlete_id", ForeignKey("users.id", ondelete="CASCADE"), primary_key=True),
+    # Первинний ключ (plan_id, athlete_id) не допомагає шукати плани спортсмена:
+    # індекс працює лише з першого стовпця. Цей — для умови видимості планів.
+    Index(None, "athlete_id"),
 )
 
 
@@ -142,6 +146,9 @@ class PlannedWorkoutRow(Base):
         CheckConstraint(
             "(status = 'completed') = (workout_id IS NOT NULL)", name="completed_has_workout"
         ),
+        # Заплановані тренування плану за датами — найчастіший запит API.
+        # PostgreSQL не індексує зовнішні ключі сам; вимір — у docs/performance.md.
+        Index(None, "plan_id", "scheduled_on"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
