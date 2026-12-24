@@ -35,3 +35,7 @@ class RuleViolationError(TrainlogError):
 
 class AuthError(TrainlogError):
     """Користувача не автентифіковано: немає токена або він недійсний. HTTP 401."""
+
+
+class ForbiddenError(TrainlogError):
+    """Ресурс видно, але ця дія не дозволена роллю користувача. HTTP 403."""

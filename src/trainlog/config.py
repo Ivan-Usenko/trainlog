@@ -8,7 +8,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Значення лише для розробки й тестів. У промисловому середовищі
 # застосунок відмовиться запускатися, поки його не замінять.
-DEV_JWT_SECRET = "dev-only-secret-change-me"  # noqa: S105
+DEV_JWT_SECRET = "dev-only-secret-change-me-before-deploying"  # noqa: S105
 
 
 class Settings(BaseSettings):

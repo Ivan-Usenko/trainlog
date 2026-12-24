@@ -35,14 +35,29 @@ def parse_file(path: Path) -> ParsedFile:
     Функція верхнього рівня, бо її виконують дочірні процеси: їм обʼєкт
     функції передається за іменем модуля.
     """
-    owner = path.parent.name
     try:
         content = path.read_bytes()
-        if path.suffix.lower() == ".gpx":
-            return ParsedFile(path, owner, records=[parse_gpx(content)])
-        records, errors = parse_csv(content)
-        return ParsedFile(path, owner, records=records, errors=errors)
-    except (OSError, ParseError) as exc:
+    except OSError as exc:
+        return ParsedFile(path, path.parent.name, errors=[f"cannot read file: {exc}"])
+    return parse_content(path.name, path.parent.name, content)
+
+
+def parse_content(name: str, owner: str, content: bytes) -> ParsedFile:
+    """Розбирає вміст файлу за розширенням назви; помилки — у ParsedFile.
+
+    Окремо від parse_file, бо файл, завантажений через API, на диск не пишеться.
+    """
+    path = Path(name)
+    try:
+        match path.suffix.lower():
+            case ".gpx":
+                return ParsedFile(path, owner, records=[parse_gpx(content)])
+            case ".csv":
+                records, errors = parse_csv(content)
+                return ParsedFile(path, owner, records=records, errors=errors)
+            case suffix:
+                raise ParseError(f"unsupported file type: {suffix or 'none'}")
+    except ParseError as exc:
         return ParsedFile(path, owner, errors=[str(exc)])
 
 
