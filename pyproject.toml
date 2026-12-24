@@ -89,6 +89,22 @@ root_package = "trainlog"
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
+name = "Шари: точка входу → адаптери → сервіси → домен"
+type = "layers"
+layers = [
+    "trainlog.cli",
+    "trainlog.sources | trainlog.storage",
+    "trainlog.services",
+    "trainlog.domain",
+]
+
+[[tool.importlinter.contracts]]
+name = "Сервіси не залежать від бібліотек бази даних, HTTP і форматів файлів"
+type = "forbidden"
+source_modules = ["trainlog.services"]
+forbidden_modules = ["sqlalchemy", "alembic", "fastapi", "httpx", "gpxpy"]
+
+[[tool.importlinter.contracts]]
 name = "Домен не залежить від бібліотек доступу до даних і HTTP"
 type = "forbidden"
 source_modules = ["trainlog.domain"]
