@@ -5,11 +5,20 @@
 фітнес-трекерів, а сервіс зараховує їх до запланованих.
 
 > Курсовий проєкт з дисципліни «Python-програмування».
-> Робоча версія: _посилання зʼявиться після розгортання_.
+> Робоча версія: _https://trainlog.onrender.com — замініть на своє посилання після розгортання_.
+
+## Швидкий старт: усе в Docker
+
+```bash
+docker compose up -d --build     # PostgreSQL + застосунок, міграції й демо-дані
+```
+
+http://localhost:8000/docs — вхід `coach@trainlog.dev` або `athlete1@trainlog.dev`,
+пароль `trainlog-demo`. Розгортання на Render (HTTPS) — [docs/deployment.md](docs/deployment.md).
 
 ## Стек
 
-Python 3.12+ · FastAPI · SQLAlchemy 2 + Alembic · PostgreSQL 17 · gpxpy ·
+Python 3.12+ · FastAPI · SQLAlchemy 2.1 + Alembic · PostgreSQL 17 · PyJWT · Argon2 ·
 pytest · mypy (strict) · ruff · import-linter · Docker Compose · GitHub Actions
 
 ## Запуск для розробки
@@ -129,6 +138,23 @@ src/trainlog/
 tests/           # модульні, інтеграційні й наскрізні тести
 docs/adr/        # архітектурні рішення
 ```
+
+## Резервні копії
+
+```bash
+scripts/backup.sh                                   # копія в backups/
+scripts/restore_check.sh backups/trainlog-<дата>.dump  # відновити окремо й звірити
+```
+
+Процедура, розклад і журнал перевірки — [docs/backup.md](docs/backup.md).
+
+## Продуктивність
+
+Профілювання розбору GPX (×3,8 після заміни gpxpy власним потоковим розбором),
+памʼять ледачого й жадібного імпорту (0,3 МБ проти 22,2 МБ) і `EXPLAIN` до й
+після індексу (×142) — у [docs/performance.md](docs/performance.md). Скрипти
+вимірів: `scripts/profile_import.py`, `scripts/memory_lazy_vs_eager.py`,
+`scripts/explain_index.py`.
 
 ## Архітектурні рішення
 
