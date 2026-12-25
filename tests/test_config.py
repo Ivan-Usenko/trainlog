@@ -42,3 +42,27 @@ def test_prod_refuses_weak_secret(secret: str) -> None:
 def test_prod_accepts_strong_secret() -> None:
     settings = Settings(_env_file=None, environment="prod", jwt_secret="s" * 40)
     assert settings.environment == "prod"
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "postgres://u:p@db.render.com/trainlog",
+        "postgresql://u:p@db.render.com/trainlog",
+        "postgresql+psycopg://u:p@db.render.com/trainlog",
+    ],
+)
+def test_database_url_uses_psycopg(url: str) -> None:
+    settings = Settings(_env_file=None, database_url=url)
+    assert settings.database_url == "postgresql+psycopg://u:p@db.render.com/trainlog"
+
+
+def test_demo_password_defaults_only_outside_prod() -> None:
+    assert Settings(_env_file=None).demo_password() == "trainlog-demo"
+    prod = Settings(_env_file=None, environment="prod", jwt_secret="s" * 40)
+    with pytest.raises(ValueError, match="SEED_PASSWORD"):
+        prod.demo_password()
+    custom = Settings(
+        _env_file=None, environment="prod", jwt_secret="s" * 40, seed_password="strong-one"
+    )
+    assert custom.demo_password() == "strong-one"

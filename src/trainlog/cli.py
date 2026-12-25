@@ -20,7 +20,7 @@ from pathlib import Path
 
 from trainlog.config import Settings
 from trainlog.domain.models import Role
-from trainlog.errors import TrainlogError
+from trainlog.errors import ConfigError, TrainlogError
 from trainlog.logging_setup import configure_logging
 from trainlog.services.auth import AuthService
 from trainlog.services.importer import ImportStats, WorkoutImporter
@@ -39,9 +39,6 @@ from trainlog.storage.repositories import (
 )
 
 logger = logging.getLogger("trainlog.cli")
-
-DEMO_PASSWORD_ENV = "TRAINLOG_SEED_PASSWORD"  # noqa: S105 — назва змінної, а не пароль
-DEFAULT_DEMO_PASSWORD = "trainlog-demo"  # noqa: S105 — лише для демонстраційних облікових записів
 
 
 # ──────────────────────────────────────────────────────────── команди
@@ -113,7 +110,10 @@ def cmd_create_user(settings: Settings, args: argparse.Namespace) -> None:
 
 
 def seed(settings: Settings, directory: Path, athletes: int, per_athlete: int) -> SeedResult:
-    password = os.environ.get(DEMO_PASSWORD_ENV, DEFAULT_DEMO_PASSWORD)
+    try:
+        password = settings.demo_password()
+    except ValueError as exc:
+        raise ConfigError(str(exc)) from exc
     factory = make_session_factory(make_engine(settings.database_url))
     with session_scope(factory) as session:
         result = seed_users_and_plans(
