@@ -1,0 +1,32 @@
+# Опис розгортання на Render (Blueprint): вебсервіс із Dockerfile + керована PostgreSQL.
+# Створення: Render → New → Blueprint → вибрати цей репозиторій.
+services:
+  - type: web
+    name: trainlog
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: TRAINLOG_ENVIRONMENT
+        value: prod
+      - key: TRAINLOG_DATABASE_URL
+        fromDatabase:
+          name: trainlog-db
+          property: connectionString
+      # Render згенерує випадкове значення під час створення сервісу.
+      - key: TRAINLOG_JWT_SECRET
+        generateValue: true
+      - key: TRAINLOG_SEED_DEMO
+        value: "true"
+      # Пароль демо-облікових записів: Render попросить ввести його вручну.
+      - key: TRAINLOG_SEED_PASSWORD
+        sync: false
+
+databases:
+  - name: trainlog-db
+    plan: free
+    region: frankfurt
+    databaseName: trainlog
+    user: trainlog

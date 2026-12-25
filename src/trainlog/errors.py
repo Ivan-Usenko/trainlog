@@ -17,6 +17,10 @@ class ParseError(SourceError):
     """Запис (файл тренування) не вдалося розібрати."""
 
 
+class ConfigError(TrainlogError):
+    """Некоректна або неповна конфігурація застосунку."""
+
+
 class StorageError(TrainlogError):
     """Проблема зі сховищем: підключення, схема, транзакція. HTTP 503."""
 

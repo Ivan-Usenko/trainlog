@@ -61,3 +61,27 @@ jobs:
         with:
           name: coverage
           path: coverage.xml
+
+  docker:
+    # Образ збирається, а повний стек піднімається однією командою — та сама
+    # умова допуску до захисту, що й локально.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Зібрати образ і підняти стек
+        run: docker compose up -d --build --wait --wait-timeout 180
+
+      - name: Перевірити /healthz і вхід демо-користувача
+        run: |
+          curl -fsS http://localhost:8000/healthz
+          curl -fsS -X POST http://localhost:8000/api/v1/auth/token \
+            -d "username=coach@trainlog.dev&password=trainlog-demo" > /dev/null
+
+      - name: Журнали застосунку
+        if: failure()
+        run: docker compose logs app
+
+      - name: Зупинити стек
+        if: always()
+        run: docker compose down -v

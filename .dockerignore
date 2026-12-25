@@ -1,0 +1,19 @@
+# До образу потрапляє лише потрібне для збірки: pyproject.toml, README.md, src/.
+.git
+.github
+.venv
+venv
+**/__pycache__
+.mypy_cache
+.ruff_cache
+.pytest_cache
+.import_linter_cache
+.coverage
+htmlcov
+data
+backups
+tests
+scripts
+docs
+.env
+*.dump
